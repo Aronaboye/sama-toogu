@@ -1,18 +1,36 @@
 import * as THREE from 'three';
 import { charpente, halos, metal, V, Voile, type Barre } from './decor.ts';
-import { Gradins, type Categorie } from './gradins.ts';
+import { Concert, FOSSE, SCENE } from './concert.ts';
+import { geoSiege, Gradins, type Bloc, type Categorie, type Siege } from './gradins.ts';
 import type { Ouverture } from './soleil.ts';
 import { bandeau, ecran, facade, hasard, lettres, membrane, parquet, pelouse } from './textures.ts';
 import { balayerEllipse, balayerTrace, point, type Trace } from './trace.ts';
 
 export interface Lieu {
-  id: 'stade' | 'arena'; nom: string; affiche: string; jour: string; jourTexte: string; coup: number; fin: number;
+  id: 'stade' | 'arena' | 'concert'; nom: string; affiche: string; jour: string; jourTexte: string; coup: number; fin: number;
   pleinAir: boolean; lat: number; lon: number;
   /** Azimut de l'axe X du lieu, en degrés. */
   axe: number;
   groupe: THREE.Group; gradins: Gradins; ouverture: Ouverture;
   recul: number; plongee: [bas: number, haut: number]; centre: THREE.Vector3;
   toit(k: number): void; nuit(n: number): void;
+  /** Loge, fosse : des places à part, choisies directement. */
+  speciales: Bloc[];
+  /** Distance d'une place à la scène, en mètres. Présent pour un concert seulement. */
+  scene?(s: Siege): number;
+  /** `force` : intensité des effets, de 0 à 1. */
+  animer?(t: number, force: number): void;
+}
+
+/** Place à part : un seul point de vue et une zone cliquable sur la maquette. */
+function speciale(nom: string, tribune: string, prix: number, siege: Siege, zone: THREE.BufferGeometry): Bloc {
+  const dalle = new THREE.Mesh(zone, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0, depthWrite: false, side: DOUBLE, toneMapped: false }));
+  dalle.renderOrder = 5;
+  const b: Bloc = {
+    nom, num: 0, niveau: 0, seg: 0, tribune, cat: { nom, prix }, sieges: [siege], libres: 1, couleurs: [], simple: new THREE.InstancedMesh(zone, undefined, 0), dalle,
+    centre: V(siege.x, siege.y, siege.z), normale: V(siege.nx, 0, siege.nz), largeur: 1, hauteur: 1, ombre: '', abrite: true,
+  };
+  dalle.userData.bloc = b; return b;
 }
 
 const VERT = '#0b8a43', JAUNE = '#f5b71c', ROUGE = '#cf2230';
@@ -32,7 +50,7 @@ function ruban(trace: Trace, d: number, y0: number, y1: number, l: number, map: 
   return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, side: DOUBLE, toneMapped: false }));
 }
 
-export function stade(): Lieu {
+export function stade(concert = false): Lieu {
   const trace: Trace = { sx: 46.5, sz: 28, r: 14 };
   const gainde = lettres('GAINDE', 0.3, 0.74), douzieme = lettres('DOUZIEME', 0.42, 0.84);
   const gradins = new Gradins({
@@ -75,13 +93,13 @@ export function stade(): Lieu {
     new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(filet), new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.45 })));
 
   // Panneaux du bord de terrain, bandeau lumineux et loges entre les deux niveaux
-  const led = new THREE.MeshBasicMaterial({ map: bandeau('Diamniadio', '#0b5f33', '#ffffff'), side: DOUBLE, toneMapped: false });
+  const led = new THREE.MeshBasicMaterial({ map: bandeau(concert ? 'Concert' : 'Diamniadio', '#0b5f33', '#ffffff'), side: DOUBLE, toneMapped: false });
   for (const [l, x, z, a] of [[110, 0, 39.5, Math.PI], [110, 0, -39.5, 0], [76, -58, 0, Math.PI / 2], [76, 58, 0, -Math.PI / 2]]) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(l, 0.95), led);
     p.position.set(x, 0.55, z); p.rotation.y = a; g.add(p);
   }
   const loges = new THREE.MeshStandardMaterial({ color: '#1d2328', emissive: '#ffcf8a', emissiveIntensity: 0.1, roughness: 0.2, side: DOUBLE });
-  g.add(ruban(trace, 23.6, 14.6, 15.5, 29, bandeau('Stade Abdoulaye Wade', '#1d3f8f', '#ffffff')),
+  g.add(ruban(trace, 23.6, 14.6, 15.5, 29, concert ? bandeau('Diamniadio', '#f5b71c', '#171a20') : bandeau('Stade Abdoulaye Wade', '#1d3f8f', '#ffffff')),
     new THREE.Mesh(balayerTrace(trace, [[23.7, 12.8], [23.7, 17]]), metal({ color: '#3b3a37', side: DOUBLE })),
     new THREE.Mesh(balayerTrace(trace, [[25.5, 11.6], [25.5, 15]]), loges));
 
@@ -119,7 +137,7 @@ export function stade(): Lieu {
   toit.add(charpente(barres, metal({ color: '#cbb491', roughness: 0.8 })), lueurs);
   for (const p of projos) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 1.4), lampe); m.position.copy(p); toit.add(m); }
   const matEcran = new THREE.MeshBasicMaterial({ map: ecran('SÉNÉGAL', 'MALI', 'Match fictif'), toneMapped: false });
-  for (const s of [5, 1]) {
+  if (!concert) for (const s of [5, 1]) {
     const p = point(trace, s, 0.5, 16), m = new THREE.Mesh(new THREE.PlaneGeometry(13, 6.5), matEcran);
     m.position.set(p.x, 33, p.z); m.lookAt(0, 22, 0); toit.add(m);
   }
@@ -142,17 +160,40 @@ export function stade(): Lieu {
   for (let seg = 0; seg < 8; seg++) for (let i = 0; i < 8; i++) { const p = point(trace, seg, i / 8, 57); pieds.push([V(p.x, 0, p.z), V(p.x, 8, p.z), 0.5]); }
   g.add(new THREE.Mesh(geoF, matFacade), new THREE.Mesh(geoL, matLueur), charpente(pieds, metal({ color: '#a59c8f' })));
 
+  // Loge : un balcon vitré au-dessus du dernier rang de la tribune ouest
+  const balcon = new THREE.Group(), zl = -(trace.sz + trace.r), ml = 20;
+  const boite = (m: THREE.Material, l: number, h: number, p: number, x: number, y: number, d: number) => { const b = new THREE.Mesh(new THREE.BoxGeometry(l, h, p), m); b.position.set(x, y, zl - d); b.receiveShadow = true; balcon.add(b); };
+  const bois = metal({ color: '#6d4a30', roughness: 0.6 });
+  boite(bois, ml * 2, 0.25, 4, 0, 13, 21.6);
+  boite(metal({ color: '#dfe9ea', transparent: true, opacity: 0.16, roughness: 0.05 }), ml * 2, 0.62, 0.04, 0, 13.45, 19.7);
+  boite(metal({ color: '#d9d5cb', roughness: 0.4 }), ml * 2, 0.05, 0.08, 0, 13.78, 19.7);
+  for (let i = 0; i < 12; i++) boite(bois, 0.5, 0.5, 0.5, -ml + 2.4 + i * 3.2, 13.35, 21.1);
+  const cuir = new THREE.InstancedMesh(geoSiege, metal({ color: '#26292e', roughness: 0.45, side: DOUBLE }), 24), o = new THREE.Object3D();
+  for (let i = 0; i < 24; i++) { o.position.set(-ml + 1.65 + Math.floor(i / 2) * 3.2 + (i % 2) * 1.5, 13.1, zl - 21.3); o.scale.set(1.7, 1.25, 1.4); o.updateMatrix(); cuir.setMatrixAt(i, o.matrix); }
+  balcon.add(cuir); g.add(balcon);
+  const loge = speciale('Loge', 'Tribune ouest, balcon', 100000, { rang: 1, place: 1, x: -1.95, y: 13.2, z: zl - 21.2, nx: 0, nz: -1, libre: true },
+    new THREE.PlaneGeometry(ml * 2, 5).rotateX(-1.1).translate(0, 15, zl - 21));
+
+  const spectacle = concert ? new Concert(gradins.blocs.flatMap((b) => b.sieges)) : null;
+  const speciales = [loge], fosse = speciale('Fosse', 'Debout, devant la scène', 25000, FOSSE, new THREE.PlaneGeometry(50, 64).rotateX(-Math.PI / 2).translate(-14, 2.3, 0));
+  if (spectacle) { g.add(spectacle.groupe); speciales.push(fosse); }
+  for (const s of speciales) g.add(s.dalle);
+  const distance = (s: Siege) => Math.hypot(s.x - SCENE.avant, s.z, s.y);
+
   let ouvert = 1;
   return {
-    id: 'stade', nom: 'Stade Abdoulaye Wade', affiche: 'Sénégal – Mali', jour: '2027-04-03', jourTexte: 'Samedi 3 avril 2027', coup: 17, fin: 19,
-    pleinAir: true, lat: 14.7323, lon: -17.201, axe: 350.5, groupe: g, gradins, ouverture: { trace, d: 2, y: 38 }, recul: 400, plongee: [0.58, 0.26], centre: V(0, 0, 0),
+    id: concert ? 'concert' : 'stade', nom: 'Stade Abdoulaye Wade', affiche: concert ? 'Grand concert' : 'Sénégal – Mali',
+    ...(concert ? { jour: '2027-04-10', jourTexte: 'Samedi 10 avril 2027', coup: 21, fin: 23 } : { jour: '2027-04-03', jourTexte: 'Samedi 3 avril 2027', coup: 17, fin: 19 }),
+    speciales, scene: concert ? distance : undefined, animer: spectacle ? (t, f) => spectacle.animer(t, f) : undefined,
+    pleinAir: true, lat: 14.7323, lon: -17.201, axe: 350.5, groupe: g, gradins, ouverture: { trace, d: 2, y: 38 }, recul: 400, plongee: [0.58, 0.26], centre: concert ? V(SCENE.x, 7, 0) : V(0, 0, 0),
     toit(k) { ouvert = k; voile.regler(k, 60); },
     nuit(n) {
       matLueur.opacity = n * 0.8;
       matFacade.color.setScalar(1 - n * 0.75);
       matToit.emissiveIntensity = 0.42 - n * 0.36;
       loges.emissiveIntensity = 0.1 + n * 0.9;
-      lueurs.material.userData.op = n; lueurs.material.opacity = n * ouvert;
+      const feux = concert ? 0.12 : n;
+      lueurs.material.userData.op = feux; lueurs.material.opacity = feux * ouvert;
     },
   };
 }
@@ -255,6 +296,7 @@ export function arena(): Lieu {
   return {
     id: 'arena', nom: 'Dakar Arena', affiche: 'Sénégal – Angola', jour: '2027-04-04', jourTexte: 'Dimanche 4 avril 2027', coup: 20, fin: 22,
     pleinAir: false, lat: 14.7338, lon: -17.2125, axe: 40, groupe: g, gradins, ouverture: { trace, d: 0, y: 30 }, recul: 262, plongee: [0.28, 0.24], centre: V(0, 1.5, 0),
+    speciales: [],
     toit(k) { voile.regler(k, 45); dessous.visible = k > 0.6; },
     nuit() {},
   };

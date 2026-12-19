@@ -22,17 +22,25 @@ let survol: Bloc | null = null, siegeVise: Siege | null = null, filtreOmbre = fa
 
 const expo = (s: Siege) => {
   const l = scene.lieu;
+  if (l.scene) return { minutes: 0, texte: derriere(s) ? 'Derrière la scène' : `À ${Math.round(l.scene(s) / 5) * 5 || 5} m de la scène` };
   return exposition([s.x, s.y + 1, s.z], l.ouverture, (h) => scene.directionSoleil(h), l.coup, l.fin);
 };
+
+/** Concert : les places dans le dos de la scène. */
+const derriere = (s: Siege) => s.x < -44;
+const tousBlocs = () => [...scene.lieu.speciales, ...scene.lieu.gradins.blocs];
+const nomBloc = (b: Bloc) => b.nom ?? `Bloc ${b.num}`;
 
 // ---------- Lieu ----------
 function ouvrirLieu(id: string) {
   let l = lieux.get(id);
-  if (!l) lieux.set(id, (l = id === 'arena' ? arena() : stade()));
+  if (!l) lieux.set(id, (l = id === 'arena' ? arena() : stade(id === 'concert')));
   if (scene.vue.type !== 'maquette') scene.lieu.gradins.montrerPrises(scene.vue.bloc, false);
   curseur.value = String(l.coup); scene.heure = l.coup;
   scene.charger(l);
-  if (l.pleinAir) for (const b of l.gradins.blocs) {
+  if (l.scene && !l.gradins.blocs[0].public) l.gradins.creerPublic();
+  if (l.scene) for (const b of tousBlocs()) { const s = b.sieges[b.sieges.length >> 1]; b.abrite = !derriere(s); b.ombre = expo(s).texte; }
+  else if (l.pleinAir) for (const b of tousBlocs()) {
     if (b.ombre) continue;
     const ech = b.sieges.filter((_, i) => i % 37 === 0).map((s) => expo(s));
     b.abrite = ech.filter((e) => e.minutes === 0).length > ech.length * 0.85;
@@ -42,7 +50,8 @@ function ouvrirLieu(id: string) {
   document.querySelectorAll<HTMLElement>('[data-lieu]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lieu === id)));
   const min = +curseur.min, plage = +curseur.max - min;
   $('plage').style.cssText = `left:${((l.coup - min) / plage) * 100}%;width:${((l.fin - l.coup) / plage) * 100}%`;
-  $('blocHeure').hidden = !l.pleinAir;
+  $('blocHeure').hidden = !l.pleinAir || !!l.scene;
+  $('ombre').textContent = l.scene ? 'Face à la scène' : "Blocs à l'ombre";
   filtreOmbre = false; $('ombre').setAttribute('aria-pressed', 'false');
   $('remplir').setAttribute('aria-pressed', 'false');
   panneau(false); remplirListe(); teinterBlocs(); ecrire();
@@ -51,11 +60,11 @@ function ouvrirLieu(id: string) {
 // ---------- Textes du socle ----------
 function ecrire() {
   const v = scene.vue, l = scene.lieu, maq = v.type === 'maquette', pl = v.type === 'place';
-  $('titre').textContent = maq ? l.affiche : v.type === 'bloc' ? `Bloc ${v.bloc.num}` : `Rang ${v.siege.rang}, place ${v.siege.place}`;
-  $('sous').textContent = maq ? `${l.jourTexte}, ${heureTexte(l.coup)}` : v.type === 'bloc' ? `${v.bloc.tribune}, ${v.bloc.libres} places libres à ${francs(v.bloc.cat.prix)}` : `Bloc ${v.bloc.num}, ${v.bloc.tribune.toLowerCase()}`;
+  $('titre').textContent = maq ? l.affiche : v.bloc.nom ? v.bloc.nom : v.type === 'bloc' ? `Bloc ${v.bloc.num}` : `Rang ${v.siege.rang}, place ${v.siege.place}`;
+  $('sous').textContent = maq ? `${l.jourTexte}, ${heureTexte(l.coup)}` : v.type === 'bloc' ? `${v.bloc.tribune}, ${v.bloc.libres} places libres à ${francs(v.bloc.cat.prix)}` : `${v.bloc.nom ? v.bloc.tribune : `Bloc ${v.bloc.num}, ${v.bloc.tribune.toLowerCase()}`}${l.scene ? `, ${expo(v.siege).texte.toLowerCase()}` : ''}`;
   $('retour').hidden = maq;
   $('ombre').hidden = !maq || !l.pleinAir; $('liste').hidden = !maq;
-  $('remplir').hidden = !pl; $('prendre').hidden = !pl;
+  $('remplir').hidden = !pl || !!l.scene; $('prendre').hidden = !pl;
   $('remplir').textContent = $('remplir').getAttribute('aria-pressed') === 'true' ? 'Vider les tribunes' : 'Remplir les tribunes';
   if (v.type === 'place') $('prendre').textContent = `Réserver, ${francs(v.bloc.cat.prix)}`;
   $('heureTexte').textContent = heureTexte(scene.heure);
@@ -66,12 +75,14 @@ function ecrire() {
 
 function lien() {
   const v = scene.vue, base = film ? 'https://aronaboye.github.io/sama-toogu/' : location.href.split('#')[0];
-  return v.type === 'place' ? `${base}#${scene.lieu.id}/${v.bloc.num}/${v.siege.rang}/${v.siege.place}` : base;
+  return v.type === 'place' ? `${base}#${scene.lieu.id}/${v.bloc.nom?.toLowerCase() ?? v.bloc.num}/${v.siege.rang}/${v.siege.place}` : base;
 }
 
 // ---------- Déplacements ----------
 function versBloc(b: Bloc) {
   const v = scene.vue;
+  if (b.nom) { panneau(false); return versPlace(b, b.sieges[0]); }
+  if (scene.lieu.scene) scene.lieu.gradins.publicVisible(true, b);
   if (v.type !== 'maquette' && v.bloc !== b) scene.lieu.gradins.montrerPrises(v.bloc, false);
   scene.lieu.gradins.montrerPrises(b, true);
   scene.zoom = 1; scene.aller({ type: 'bloc', bloc: b }, v.type === 'place' ? 1.8 : 2.4);
@@ -80,11 +91,14 @@ function versBloc(b: Bloc) {
   history.replaceState(null, '', location.pathname + location.search);
 }
 function versPlace(b: Bloc, s: Siege) {
+  if (scene.lieu.scene) scene.lieu.gradins.creerPublic(s);
   scene.aller({ type: 'place', bloc: b, siege: s }, 2.6);
   scene.lieu.gradins.montrerPrises(b, false);
   viser(null); ecrire(); history.replaceState(null, '', '#' + lien().split('#')[1]);
 }
 function versMaquette() {
+  if (scene.lieu.scene) scene.lieu.gradins.publicVisible(true);
+  else if ($('remplir').getAttribute('aria-pressed') === 'true') { scene.remplir(false); $('remplir').setAttribute('aria-pressed', 'false'); }
   if (scene.vue.type !== 'maquette') scene.lieu.gradins.montrerPrises(scene.vue.bloc, false);
   scene.zoom = 1; scene.aller({ type: 'maquette' }, 2.2);
   viser(null); ecrire();
@@ -94,9 +108,9 @@ scene.surArrivee = () => teinterBlocs();
 // ---------- Survol ----------
 function teinterBlocs() {
   const maq = scene.vue.type === 'maquette';
-  for (const b of scene.lieu.gradins.blocs) {
+  for (const b of tousBlocs()) {
     const m = b.dalle.material, cache = maq && filtreOmbre && !b.abrite;
-    m.color.set(cache ? '#eeeeee' : '#ffffff');
+    m.color.set(cache ? (scene.lieu.scene ? '#171a20' : '#eeeeee') : '#ffffff');
     m.opacity = !maq ? 0 : b === survol ? 0.6 : cache ? 0.82 : 0;
     b.dalle.visible = maq;
   }
@@ -121,9 +135,9 @@ function regarder(x: number, y: number) {
   if (!scene.arrive || v.type === 'place') return viser(null);
   if (v.type === 'maquette') {
     rayon.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), scene.camera);
-    const b = rayon.intersectObjects(scene.lieu.gradins.blocs.map((b) => b.dalle))[0]?.object.userData.bloc as Bloc | undefined;
+    const b = rayon.intersectObjects(tousBlocs().map((b) => b.dalle))[0]?.object.userData.bloc as Bloc | undefined;
     viser(b ?? null);
-    if (b) montrerBulle(x, y, `Bloc ${b.num}, ${francs(b.cat.prix)}`, scene.lieu.pleinAir ? b.ombre : b.tribune);
+    if (b) montrerBulle(x, y, `${nomBloc(b)}, ${francs(b.cat.prix)}`, scene.lieu.pleinAir ? b.ombre : b.tribune);
     return;
   }
   let mieux: Siege | null = null, dMin = 26;
@@ -133,7 +147,7 @@ function regarder(x: number, y: number) {
     if (d < dMin) { dMin = d; mieux = s; }
   }
   viser(null, mieux?.libre ? mieux : null);
-  if (mieux) montrerBulle(x, y, `Rang ${mieux.rang}, place ${mieux.place}`, mieux.libre ? (scene.lieu.pleinAir ? expo(mieux).texte : francs(v.bloc.cat.prix)) : 'Déjà prise');
+  if (mieux) montrerBulle(x, y, `Rang ${mieux.rang}, place ${mieux.place}`, mieux.libre ? (scene.lieu.pleinAir || scene.lieu.scene ? expo(mieux).texte : francs(v.bloc.cat.prix)) : 'Déjà prise');
 }
 
 // ---------- Souris, doigts, clavier ----------
@@ -188,12 +202,12 @@ addEventListener('keydown', (e) => {
 function panneau(oui: boolean) { $('panneau').hidden = !oui; $('liste').setAttribute('aria-expanded', String(oui)); }
 function remplirListe() {
   const groupes = new Map<string, Bloc[]>(), l = scene.lieu;
-  for (const b of l.gradins.blocs) if (!filtreOmbre || b.abrite) groupes.set(b.tribune, [...(groupes.get(b.tribune) ?? []), b]);
+  for (const b of tousBlocs()) if (!filtreOmbre || b.abrite) { const t = b.nom ? 'À part' : b.tribune; groupes.set(t, [...(groupes.get(t) ?? []), b]); }
   $('blocs').replaceChildren(...[...groupes].flatMap(([nom, bs]) => {
     const h = document.createElement('h3'); h.textContent = nom;
     return [h, ...bs.map((b) => {
       const x = document.createElement('button');
-      x.innerHTML = `<span>Bloc ${b.num}</span><small>${b.libres} places libres${l.pleinAir ? `, ${b.ombre.toLowerCase()}` : ''}</small><em>${francs(b.cat.prix)}</em>`;
+      x.innerHTML = `<span>${nomBloc(b)}</span><small>${b.nom ? b.tribune : `${b.libres} places libres`}${l.pleinAir ? `, ${b.ombre.toLowerCase()}` : ''}</small><em>${francs(b.cat.prix)}</em>`;
       x.onclick = () => versBloc(b);
       x.onpointerenter = x.onfocus = () => { survol = b; teinterBlocs(); };
       return x;
@@ -203,7 +217,7 @@ function remplirListe() {
 
 // ---------- Boutons ----------
 document.querySelectorAll<HTMLElement>('[data-lieu]').forEach((b) => (b.onclick = () => ouvrirLieu(b.dataset.lieu!)));
-$('retour').onclick = () => { const v = scene.vue; if (v.type === 'place') versBloc(v.bloc); else versMaquette(); };
+$('retour').onclick = () => { const v = scene.vue; if (v.type === 'place' && !v.bloc.nom) versBloc(v.bloc); else versMaquette(); };
 $('liste').onclick = () => panneau(!!$('panneau').hidden);
 $('fermerListe').onclick = () => { panneau(false); $('liste').focus(); };
 $('ombre').onclick = () => { filtreOmbre = !filtreOmbre; $('ombre').setAttribute('aria-pressed', String(filtreOmbre)); teinterBlocs(); remplirListe(); };
@@ -217,7 +231,7 @@ $('prendre').onclick = () => {
   const v = scene.vue; if (v.type !== 'place') return;
   const d = $<HTMLCanvasElement>('dessin');
   dessinerBillet(d, scene.lieu, v.bloc, v.siege, expo(v.siege).texte, lien());
-  d.setAttribute('aria-label', `${scene.lieu.affiche}, bloc ${v.bloc.num}, rang ${v.siege.rang}, place ${v.siege.place}. Billet de démonstration, sans valeur.`);
+  d.setAttribute('aria-label', `${scene.lieu.affiche}, ${nomBloc(v.bloc).toLowerCase()}, rang ${v.siege.rang}, place ${v.siege.place}. Billet de démonstration, sans valeur.`);
   $('copier').textContent = 'Copier le lien';
   billet.showModal();
 };
@@ -235,9 +249,9 @@ addEventListener('resize', () => ecrire());
 // ---------- Démarrage ----------
 function depuisLien(): boolean {
   const [id, num, rang, place] = location.hash.slice(1).split('/');
-  if (id !== 'stade' && id !== 'arena') return false;
+  if (id !== 'stade' && id !== 'arena' && id !== 'concert') return false;
   ouvrirLieu(id);
-  const b = scene.lieu.gradins.blocs.find((b) => b.num === +num), s = b?.sieges.find((s) => s.rang === +rang && s.place === +place);
+  const b = tousBlocs().find((b) => (b.nom ? b.nom.toLowerCase() === num : b.num === +num)), s = b?.sieges.find((s) => s.rang === +rang && s.place === +place);
   if (b && s) { scene.image(0); versPlace(b, s); }
   return true;
 }

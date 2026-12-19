@@ -15,5 +15,11 @@ await p.click('#liste'); await p.click('#blocs button:has-text("Bloc 204")'); aw
 // Une place peut être prise : on essaie quelques points
 for (const x of [640, 680, 760, 800, 840]) { if (/^Rang/.test(await p.textContent('#titre'))) break; await p.mouse.click(x, 330); await p.waitForTimeout(300); }
 if (!/^Rang/.test(await p.textContent('#titre'))) erreurs.push('aucun siège choisi au clic');
+await p.click('[data-lieu=concert]'); await p.waitForTimeout(4000); await titre('Grand concert');
+await p.click('#ombre'); await p.click('#liste'); await p.click('#blocs button:has-text("Fosse")'); await p.waitForTimeout(4000); await titre('Fosse');
+await p.click('#prendre'); await p.waitForTimeout(500); await p.click('#fermer');
+const lien = p.url(); await p.goto('about:blank'); await p.goto(lien); await p.waitForTimeout(5000); await titre('Fosse');
+await p.click('#retour'); await p.waitForTimeout(2800); await titre('Grand concert');
+await p.click('[data-lieu=stade]'); await p.waitForTimeout(2500); await p.click('#liste'); await p.click('#blocs button:has-text("Loge")'); await p.waitForTimeout(3500); await titre('Loge');
 await nav.close();
 console.log(erreurs.length ? erreurs.slice(0, 5) : 'Parcours complet sans erreur'); process.exit(erreurs.length ? 1 : 0);

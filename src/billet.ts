@@ -23,13 +23,13 @@ export function dessinerBillet(cv: HTMLCanvasElement, l: Lieu, b: Bloc, s: Siege
 
   c.fillStyle = '#eeeeee'; c.fillRect(M, 336, L - 2 * M - 400, 2);
 
-  const cases: [string, string][] = [['Bloc', String(b.num)], ['Rang', String(s.rang)], ['Place', String(s.place)], ['Prix', francs(b.cat.prix)]];
+  const cases: [string, string][] = b.nom ? [['Place', b.nom], ['Prix', francs(b.cat.prix)]] : [['Bloc', String(b.num)], ['Rang', String(s.rang)], ['Place', String(s.place)], ['Prix', francs(b.cat.prix)]];
   cases.forEach(([t, v], i) => {
-    const x = M + [0, 190, 360, 530][i];
+    const x = M + (b.nom ? [0, 260] : [0, 190, 360, 530])[i];
     texte(t, x, 412, 28);
     texte(v, x, 468, 46, 500, encre);
   });
-  texte(l.pleinAir ? `${b.tribune}. ${expo}` : b.tribune, M, 556, 32, 400, encre);
+  texte(l.pleinAir || l.scene ? `${b.tribune}. ${expo}` : b.tribune, M, 556, 32, 400, encre);
   texte('Démo, sans valeur', M, 612, 28);
 
   const qr = qrcode(0, 'M');

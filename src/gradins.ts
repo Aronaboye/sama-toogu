@@ -10,6 +10,8 @@ export interface Niveau {
 export interface Categorie { nom: string; prix: number }
 export interface Siege { rang: number; place: number; x: number; y: number; z: number; nx: number; nz: number; libre: boolean }
 export interface Bloc {
+  /** Place hors gradins (loge, fosse) : un nom au lieu d'un numéro, et un seul point de vue. */
+  nom?: string;
   num: number; niveau: number; seg: number; tribune: string; cat: Categorie;
   sieges: Siege[]; libres: number; couleurs: THREE.Color[];
   simple: THREE.InstancedMesh; detail?: THREE.InstancedMesh; public?: THREE.InstancedMesh[];
@@ -84,8 +86,8 @@ const geoTetePres = fusion([
   new THREE.SphereGeometry(0.024, 10, 8).scale(0.6, 1.3, 1).translate(-0.096, 1.2, -0.04),
 ]);
 
-const tissus = ['#ffffff', '#ffffff', '#ffffff', '#f4f1e8', '#0b8a43', '#0b8a43', '#f7c21e', '#d3242b', '#1f2d46', '#262626', '#5aa7c9', '#c96f2f'];
-const peaux = ['#3a2318', '#4a2e1f', '#2c1a12', '#573623'];
+export const tissus = ['#ffffff', '#ffffff', '#ffffff', '#f4f1e8', '#0b8a43', '#0b8a43', '#f7c21e', '#d3242b', '#1f2d46', '#262626', '#5aa7c9', '#c96f2f'];
+export const peaux = ['#3a2318', '#4a2e1f', '#2c1a12', '#573623'];
 
 const tmp = new THREE.Object3D();
 function poser(m: THREE.InstancedMesh, i: number, s: Siege, dy = 0) {
@@ -247,17 +249,18 @@ export class Gradins {
   /** Dans le bloc choisi, les places déjà prises passent en gris clair. */
   montrerPrises(b: Bloc, oui: boolean) {
     const gris = new THREE.Color('#e9ebe8');
+    if (b.nom) return;
     b.sieges.forEach((s, i) => b.simple.setColorAt(i, oui && !s.libre ? gris : b.couleurs[i]));
     b.simple.instanceColor!.needsUpdate = true;
   }
 
-  creerPublic(sauf: Siege) {
+  creerPublic(sauf?: Siege) {
     const c = new THREE.Color();
     for (const b of this.blocs) {
       for (const m of b.public ?? []) { this.groupe.remove(m); m.dispose(); }
       b.public = [];
       const alea = hasard(b.num), qui = b.sieges.filter((s) => s !== sauf && (!s.libre || alea() < 0.75));
-      const voisin = (s: Siege) => Math.hypot(s.x - sauf.x, s.y - sauf.y, s.z - sauf.z) < 9;
+      const voisin = (s: Siege) => !!sauf && Math.hypot(s.x - sauf.x, s.y - sauf.y, s.z - sauf.z) < 9;
       for (const [groupe, gc, gt] of [[qui.filter((s) => !voisin(s)), geoCorps, geoTete], [qui.filter(voisin), geoCorpsPres, geoTetePres]] as const) {
         if (!groupe.length) continue;
         const corps = new THREE.InstancedMesh(gc, this.matPublic, groupe.length), tetes = new THREE.InstancedMesh(gt, this.matPublic, groupe.length);
@@ -274,6 +277,6 @@ export class Gradins {
     }
   }
 
-  publicVisible(oui: boolean) { for (const b of this.blocs) b.public?.forEach((m) => (m.visible = oui)); }
+  publicVisible(oui: boolean, sauf?: Bloc) { for (const b of this.blocs) b.public?.forEach((m) => (m.visible = oui && b !== sauf)); }
   get places() { return this.blocs.reduce((n, b) => n + b.sieges.length, 0); }
 }

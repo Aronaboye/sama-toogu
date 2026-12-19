@@ -50,6 +50,7 @@ export class Scene {
   private pleinVise = 0;
   private detailPos = new THREE.Vector3(1e9, 0, 0);
   surArrivee?: () => void;
+  private horloge = 0; private sage = 0;
 
   constructor(toile: HTMLCanvasElement) {
     this.rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: true, powerPreference: 'high-performance' });
@@ -95,8 +96,8 @@ export class Scene {
   charger(l: Lieu) {
     if (this.lieu) this.scene.remove(this.lieu.groupe);
     this.lieu = l; this.scene.add(l.groupe);
-    this.vue = { type: 'maquette' }; this.depart = undefined; this.avance = 1; this.zoom = 1; this.theta = -1.15; this.phi = 0.86;
-    l.gradins.remplissage.value = this.pleinVise = 0; l.gradins.publicVisible(false);
+    this.vue = { type: 'maquette' }; this.depart = undefined; this.avance = 1; this.zoom = 1; this.theta = l.scene ? 0.35 : -1.15; this.phi = l.scene ? 0.95 : 0.86;
+    l.gradins.remplissage.value = this.pleinVise = l.scene ? 1 : 0; l.gradins.publicVisible(!!l.scene);
     this.detailPos.set(1e9, 0, 0); l.gradins.niveauDeDetail(this.detailPos, 1);
     this.toitActuel = calme ? 0 : 1; this.toitVise = 0; this.toitVitesse = 0.45;
     l.toit(this.toitActuel);
@@ -122,7 +123,8 @@ export class Scene {
     const nuit = 1 - borne((alt + 2) / 12, 0, 1);
     this.ciel.color.copy(m(1)).lerp(new THREE.Color('#ffffff'), 0.55); this.ciel.groundColor.set('#a08566');
     this.ciel.intensity = l.pleinAir ? 2.1 - nuit * 1.6 : 1.25;
-    for (const p of this.projecteurs) p.intensity = l.pleinAir ? nuit * 1.3 : 1.5;
+    if (l.scene) this.ciel.intensity = 0.42;
+    for (const p of this.projecteurs) p.intensity = l.scene ? 0.16 : l.pleinAir ? nuit * 1.3 : 1.5;
     // Fond uni de la maquette : gris clair le jour, carbone la nuit
     const soir = borne((alt + 5) / 15, 0, 1);
     u.fond.value.set('#171a20').lerp(new THREE.Color('#eeeeee'), soir);
@@ -200,6 +202,12 @@ export class Scene {
     if (this.avance < 1) {
       this.avance = Math.min(1, this.avance + dt / this.duree);
       if (this.avance === 1) this.surArrivee?.();
+    }
+    if (!calme) this.horloge += dt;
+    if (this.lieu.animer) {
+      // Dans un bloc, on baisse les effets pour bien voir les sièges
+      const vise = this.vue.type === 'bloc' ? 1 : 0; this.sage += (vise - this.sage) * Math.min(1, dt * 2.5);
+      this.lieu.animer(this.horloge, 1 - this.sage * 0.88); this.ciel.intensity = 0.42 + this.sage * 1.1; for (const p of this.projecteurs) p.intensity = 0.16 + this.sage * 0.8;
     }
     if (this.vue.type === 'maquette' && !this.touche && !calme) this.theta += dt * 0.035;
     if (this.toitActuel !== this.toitVise) {
