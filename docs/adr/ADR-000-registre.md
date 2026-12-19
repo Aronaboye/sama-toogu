@@ -1,0 +1,7 @@
+# Registre des décisions
+
+| N° | Décision | Statut |
+|---|---|---|
+| [001](ADR-001-modele-en-code.md) | Modéliser les lieux en code, sans fichier 3D | accepté |
+| [002](ADR-002-ombre-par-ouverture-du-toit.md) | Calculer l'ombre par l'ouverture du toit | accepté |
+| [003](ADR-003-demo-non-officielle.md) | Rester une démo clairement non officielle | accepté |
