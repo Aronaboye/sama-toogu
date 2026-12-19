@@ -7,7 +7,7 @@ export interface Niveau {
   /** Premier et dernier rang coupés par la sortie au milieu du bloc. */
   sortie: [number, number];
 }
-export interface Categorie { nom: string; prix: number; teinte: string }
+export interface Categorie { nom: string; prix: number }
 export interface Siege { rang: number; place: number; x: number; y: number; z: number; nx: number; nz: number; libre: boolean }
 export interface Bloc {
   num: number; niveau: number; seg: number; tribune: string; cat: Categorie;

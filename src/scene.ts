@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { matEsplanade } from './decor.ts';
 import type { Bloc, Siege } from './gradins.ts';
 import type { Lieu } from './lieux.ts';
 import { direction, soleil } from './soleil.ts';
@@ -32,8 +31,11 @@ export class Scene {
   private astre = new THREE.DirectionalLight('#fff', 3);
   private ciel = new THREE.HemisphereLight('#cfe4ff', '#8a7358', 1);
   private projecteurs = [new THREE.DirectionalLight('#f4f7ff', 0), new THREE.DirectionalLight('#f4f7ff', 0)];
+  private terre: THREE.Mesh<THREE.BufferGeometry, THREE.ShadowMaterial>;
+  private glisse = 0;
   private voute: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
-  private sol = new THREE.MeshStandardMaterial({ color: '#b87a52', roughness: 1 });
+  /** Vrai quand la maquette est sur fond clair : les textes passent alors en sombre. */
+  fondClair = true;
   lieu!: Lieu;
   vue: Vue = { type: 'maquette' };
   heure = 17;
@@ -41,11 +43,11 @@ export class Scene {
   theta = -1.15; phi = 0.86; zoom = 1; lacet = 0; tangage = 0; focale = 1;
   touche = false;
   pixels = 1.75;
-  decalageBas = 0;
+  /** Place prise par la barre du bas et par le titre du haut, en pixels. */
+  decalageBas = 0; decalageHaut = 0;
   private depart?: Pose; private avance = 1; private duree = 1; private bosse = 0;
   private toitActuel = 1; private toitVise = 1; private toitVitesse = 0.8;
   private pleinVise = 0;
-  private temps = 0;
   private detailPos = new THREE.Vector3(1e9, 0, 0);
   surArrivee?: () => void;
 
@@ -65,19 +67,19 @@ export class Scene {
     this.projecteurs[0].position.set(60, 90, 40); this.projecteurs[1].position.set(-60, 90, -40);
     this.voute = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 20), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { haut: { value: new THREE.Color() }, bas: { value: new THREE.Color() }, lueur: { value: new THREE.Color() }, dir: { value: new THREE.Vector3() }, force: { value: 1 } },
+      uniforms: { fond: { value: new THREE.Color() }, haut: { value: new THREE.Color() }, bas: { value: new THREE.Color() }, lueur: { value: new THREE.Color() }, dir: { value: new THREE.Vector3() }, force: { value: 1 } },
       vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform vec3 haut, bas, lueur, dir; uniform float force; varying vec3 v;
+      fragmentShader: `uniform vec3 fond, haut, bas, lueur, dir; uniform float force; varying vec3 v;
         void main(){ vec3 n = normalize(v); float h = clamp(n.y, 0., 1.);
           vec3 c = mix(bas, haut, pow(smoothstep(0., .75, h), .6));
           float s = max(dot(n, dir), 0.);
           c += lueur * force * (pow(s, 9.) * .3 + pow(s, 900.) * 3.);
+          c = mix(fond, c, smoothstep(-.01, .06, n.y));
           gl_FragColor = vec4(c, 1.); #include <colorspace_fragment>
         }`.replace(' #include', '\n#include'),
     }));
-    const terre = new THREE.Mesh(new THREE.CircleGeometry(1500, 64).rotateX(-Math.PI / 2), this.sol);
+    const terre = this.terre = new THREE.Mesh(new THREE.CircleGeometry(700, 64).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.16 }));
     terre.position.y = -0.3; terre.receiveShadow = true;
-    this.scene.fog = new THREE.Fog('#fff', 420, 1350);
     this.scene.add(this.astre, this.astre.target, this.ciel, ...this.projecteurs, this.voute, terre);
     addEventListener('resize', () => this.cadrer());
     this.cadrer();
@@ -115,15 +117,18 @@ export class Scene {
     const dir = new THREE.Vector3(...direction(s, l.axe)), u = this.voute.material.uniforms;
     u.haut.value.copy(m(1)); u.bas.value.copy(m(2)); u.lueur.value.copy(m(3)); u.dir.value.copy(dir);
     u.force.value = borne((alt + 8) / 10, 0, 1);
-    (this.scene.fog as THREE.Fog).color.copy(m(2));
     this.astre.color.copy(m(3)); this.astre.intensity = a[4] + (b[4] - a[4]) * k;
     this.astre.position.copy(dir).multiplyScalar(420);
     const nuit = 1 - borne((alt + 2) / 12, 0, 1);
     this.ciel.color.copy(m(1)).lerp(new THREE.Color('#ffffff'), 0.55); this.ciel.groundColor.set('#a08566');
     this.ciel.intensity = l.pleinAir ? 2.1 - nuit * 1.6 : 1.25;
     for (const p of this.projecteurs) p.intensity = l.pleinAir ? nuit * 1.3 : 1.5;
-    this.sol.color.set('#b87a52').multiplyScalar(1 - nuit * 0.72);
-    matEsplanade.color.set('#d3bfa3').multiplyScalar(1 - nuit * 0.66);
+    // Fond uni de la maquette : gris clair le jour, carbone la nuit
+    const soir = borne((alt + 5) / 15, 0, 1);
+    u.fond.value.set('#171a20').lerp(new THREE.Color('#eeeeee'), soir);
+    this.fondClair = soir > 0.45;
+    // Soleil rasant : l'ombre portée sortirait de la zone calculée, on l'efface peu à peu
+    this.terre.material.opacity = 0.16 * borne((alt - 8) / 14, 0, 1);
     l.nuit(nuit);
     this.rendu.shadowMap.needsUpdate = true;
   }
@@ -145,8 +150,7 @@ export class Scene {
   private pose(): Pose {
     const v = this.vue, asp = this.camera.aspect, pos = new THREE.Vector3(), q = new THREE.Quaternion(), m = new THREE.Matrix4();
     if (v.type === 'maquette') {
-      const d = this.lieu.recul * this.zoom * Math.max(1, 1.12 / asp);
-      const f = this.scene.fog as THREE.Fog; f.near = d + 120; f.far = d + 950;
+      const d = this.lieu.recul * this.zoom * Math.max(1.2, 1.2 / asp);
       pos.set(Math.cos(this.theta) * Math.sin(this.phi), Math.cos(this.phi), Math.sin(this.theta) * Math.sin(this.phi)).multiplyScalar(d);
       const cible = new THREE.Vector3(0, 0, 0);
       m.lookAt(pos, cible, HAUT);
@@ -185,13 +189,14 @@ export class Scene {
       }
       cam.fov = this.depart.fov + (p.fov - this.depart.fov) * t;
     } else { cam.position.copy(p.pos); cam.quaternion.copy(p.q); cam.fov = p.fov; }
-    cam.setViewOffset(innerWidth, innerHeight, 0, this.vue.type === 'place' ? 0 : this.decalageBas / 2, innerWidth, innerHeight);
+    // De loin, on recule le plan proche : sinon le terrain et le sol se confondent
+    cam.near = Math.max(0.2, (cam.position.length() - 190) * 0.5);
+    cam.setViewOffset(innerWidth, innerHeight, 0, this.glisse, innerWidth, innerHeight);
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
 
   /** Avance l'animation de `dt` secondes puis dessine. */
   image(dt: number) {
-    this.temps += dt;
     if (this.avance < 1) {
       this.avance = Math.min(1, this.avance + dt / this.duree);
       if (this.avance === 1) this.surArrivee?.();
@@ -207,7 +212,8 @@ export class Scene {
       r.value = borne(r.value + Math.sign(this.pleinVise - r.value) * dt * (calme ? 100 : 0.42), 0, 1);
       if (r.value === 0) this.lieu.gradins.publicVisible(false);
     }
-    if (!calme) this.lieu.bouger(this.temps);
+    const g = this.vue.type === 'place' ? 0 : (this.decalageBas - (this.vue.type === 'maquette' ? this.decalageHaut : 0)) / 2;
+    this.glisse = this.arrive ? g : this.glisse + (g - this.glisse) * Math.min(1, dt * 4);
     this.appliquer();
     if (this.camera.position.distanceToSquared(this.detailPos) > 4) {
       this.detailPos.copy(this.camera.position);

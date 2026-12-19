@@ -10,7 +10,7 @@ function toile(l: number, h: number, dessin: (c: CanvasRenderingContext2D) => vo
   return t;
 }
 
-const POLICE = "'Schibsted Grotesk Variable', Arial, sans-serif";
+const POLICE = "'Hanken Grotesk Variable', Arial, sans-serif";
 
 export function hasard(graine: number) {
   let a = graine | 0;
@@ -27,8 +27,8 @@ export function pelouse() {
   const L = 121, H = 84, e = 18;
   return toile(L * e, H * e, (c) => {
     c.scale(e, e);
-    c.fillStyle = '#2f7d32'; c.fillRect(0, 0, L, H);
-    for (let i = 0; i < 20; i++) { c.fillStyle = i % 2 ? '#3f9a3c' : '#348a35'; c.fillRect(L / 2 - 52.5 + i * 5.25, 8, 5.25, 68); }
+    c.fillStyle = '#47763e'; c.fillRect(0, 0, L, H);
+    for (let i = 0; i < 20; i++) { c.fillStyle = i % 2 ? '#56894a' : '#4c7d42'; c.fillRect(L / 2 - 52.5 + i * 5.25, 8, 5.25, 68); }
     const r = hasard(4);
     for (let i = 0; i < 26000; i++) { c.fillStyle = r() > 0.5 ? 'rgba(255,255,190,.05)' : 'rgba(0,30,0,.07)'; c.fillRect(r() * L, r() * H, 0.25, 0.12); }
     c.translate(L / 2, H / 2);

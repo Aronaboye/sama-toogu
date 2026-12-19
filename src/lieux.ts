@@ -1,18 +1,18 @@
 import * as THREE from 'three';
-import { charpente, esplanade, halos, joueurs, metal, V, Voile, type Barre } from './decor.ts';
+import { charpente, halos, metal, V, Voile, type Barre } from './decor.ts';
 import { Gradins, type Categorie } from './gradins.ts';
 import type { Ouverture } from './soleil.ts';
 import { bandeau, ecran, facade, hasard, lettres, membrane, parquet, pelouse } from './textures.ts';
 import { balayerEllipse, balayerTrace, point, type Trace } from './trace.ts';
 
 export interface Lieu {
-  id: 'stade' | 'arena'; nom: string; capacite: string; affiche: string; jour: string; jourTexte: string; coup: number; fin: number;
+  id: 'stade' | 'arena'; nom: string; affiche: string; jour: string; jourTexte: string; coup: number; fin: number;
   pleinAir: boolean; lat: number; lon: number;
   /** Azimut de l'axe X du lieu, en degrés. */
   axe: number;
   groupe: THREE.Group; gradins: Gradins; ouverture: Ouverture;
   recul: number; plongee: [bas: number, haut: number]; centre: THREE.Vector3;
-  toit(k: number): void; nuit(n: number): void; bouger(t: number): void;
+  toit(k: number): void; nuit(n: number): void;
 }
 
 const VERT = '#0b8a43', JAUNE = '#f5b71c', ROUGE = '#cf2230';
@@ -20,9 +20,9 @@ const DOUBLE = THREE.DoubleSide;
 
 // Prix fictifs, en francs CFA
 const CAT: Record<'un' | 'deux' | 'trois', Categorie> = {
-  un: { nom: 'Catégorie 1', prix: 15000, teinte: VERT },
-  deux: { nom: 'Catégorie 2', prix: 7500, teinte: JAUNE },
-  trois: { nom: 'Catégorie 3', prix: 3000, teinte: ROUGE },
+  un: { nom: 'Catégorie 1', prix: 15000 },
+  deux: { nom: 'Catégorie 2', prix: 7500 },
+  trois: { nom: 'Catégorie 3', prix: 3000 },
 };
 
 /** Bandeau lumineux continu : `l` est la longueur d'un motif en mètres. */
@@ -55,9 +55,9 @@ export function stade(): Lieu {
     },
   });
   const g = new THREE.Group();
-  g.add(gradins.groupe, esplanade(172, 3, 0.86));
+  g.add(gradins.groupe);
 
-  const abords = new THREE.Mesh(new THREE.PlaneGeometry(123, 86).rotateX(-Math.PI / 2), metal({ color: '#2c6b34', roughness: 1 }));
+  const abords = new THREE.Mesh(new THREE.PlaneGeometry(123, 86).rotateX(-Math.PI / 2), metal({ color: '#426e3a', roughness: 1 }));
   abords.position.y = 0.02; abords.receiveShadow = true;
   const gazon = new THREE.Mesh(new THREE.PlaneGeometry(121, 84).rotateX(-Math.PI / 2), metal({ map: pelouse(), roughness: 1 }));
   gazon.position.y = 0.06; gazon.receiveShadow = true;
@@ -81,7 +81,7 @@ export function stade(): Lieu {
     p.position.set(x, 0.55, z); p.rotation.y = a; g.add(p);
   }
   const loges = new THREE.MeshStandardMaterial({ color: '#1d2328', emissive: '#ffcf8a', emissiveIntensity: 0.1, roughness: 0.2, side: DOUBLE });
-  g.add(ruban(trace, 23.6, 14.6, 15.5, 29, bandeau('Sama Toogu', '#1d3f8f', '#ffffff')),
+  g.add(ruban(trace, 23.6, 14.6, 15.5, 29, bandeau('Stade Abdoulaye Wade', '#1d3f8f', '#ffffff')),
     new THREE.Mesh(balayerTrace(trace, [[23.7, 12.8], [23.7, 17]]), metal({ color: '#3b3a37', side: DOUBLE })),
     new THREE.Mesh(balayerTrace(trace, [[25.5, 11.6], [25.5, 15]]), loges));
 
@@ -142,18 +142,9 @@ export function stade(): Lieu {
   for (let seg = 0; seg < 8; seg++) for (let i = 0; i < 8; i++) { const p = point(trace, seg, i / 8, 57); pieds.push([V(p.x, 0, p.z), V(p.x, 8, p.z), 0.5]); }
   g.add(new THREE.Mesh(geoF, matFacade), new THREE.Mesh(geoL, matLueur), charpente(pieds, metal({ color: '#a59c8f' })));
 
-  // Ombrières du parking, à l'ouest
-  const ombrieres = new THREE.InstancedMesh(new THREE.BoxGeometry(5.5, 0.3, 62), metal({ color: '#4a4743' }), 9), mat = new THREE.Matrix4();
-  for (let i = 0; i < 9; i++) ombrieres.setMatrixAt(i, mat.makeTranslation(-62 + i * 14, 3, -180));
-  ombrieres.castShadow = true; g.add(ombrieres);
-
-  const equipe: [number, number][] = [[-48, 0], [-34, -20], [-36, -7], [-36, 7], [-34, 20], [-20, -9], [-22, 9], [-14, 0], [-4, -19], [-3, 2], [-5, 20]];
-  const jeu = joueurs([...equipe, ...equipe.map(([x, z]): [number, number] => [-x + 3, -z])], 0.13, ['#ffffff', '#d9b21c'], 2.6);
-  g.add(jeu.groupe);
-
   let ouvert = 1;
   return {
-    id: 'stade', nom: 'Stade Abdoulaye Wade', capacite: '50 000 places', affiche: 'Sénégal – Mali', jour: '2027-04-03', jourTexte: 'Samedi 3 avril 2027', coup: 17, fin: 19,
+    id: 'stade', nom: 'Stade Abdoulaye Wade', affiche: 'Sénégal – Mali', jour: '2027-04-03', jourTexte: 'Samedi 3 avril 2027', coup: 17, fin: 19,
     pleinAir: true, lat: 14.7323, lon: -17.201, axe: 350.5, groupe: g, gradins, ouverture: { trace, d: 2, y: 38 }, recul: 400, plongee: [0.58, 0.26], centre: V(0, 0, 0),
     toit(k) { ouvert = k; voile.regler(k, 60); },
     nuit(n) {
@@ -163,7 +154,6 @@ export function stade(): Lieu {
       loges.emissiveIntensity = 0.1 + n * 0.9;
       lueurs.material.userData.op = n; lueurs.material.opacity = n * ouvert;
     },
-    bouger: jeu.bouger,
   };
 }
 
@@ -187,7 +177,7 @@ export function arena(): Lieu {
     },
   });
   const g = new THREE.Group();
-  g.add(gradins.groupe, esplanade(112, 8, 0.9));
+  g.add(gradins.groupe);
   const sol = new THREE.Mesh(new THREE.PlaneGeometry(44, 32).rotateX(-Math.PI / 2), metal({ map: parquet(), roughness: 0.35 }));
   sol.position.y = 0.05; sol.receiveShadow = true; g.add(sol);
   const dalle = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2).scale(74, 1, 59), metal({ color: '#5a5f60' }));
@@ -262,14 +252,10 @@ export function arena(): Lieu {
   for (let k = 0; k < 36; k++) { const t = (k / 36) * Math.PI * 2, x = 79 * Math.cos(t), z = 64 * Math.sin(t); poteaux.push([V(x, 0, z), V(x, 4.3, z), 0.4]); }
   g.add(ailettes, charpente(poteaux, metal({ color: '#f4f4f0' })));
 
-  const cinq: [number, number][] = [[-3, 0], [-6, -5], [-6, 5], [-9.5, -2.5], [-10.5, 2.5]];
-  const jeu = joueurs([...cinq, ...cinq.map(([x, z]): [number, number] => [-x - 6, -z * 0.8])], 0.12, ['#ffffff', '#c41f2b'], 1.1);
-  g.add(jeu.groupe);
-
   return {
-    id: 'arena', nom: 'Dakar Arena', capacite: '15 000 places', affiche: 'Sénégal – Angola', jour: '2027-04-04', jourTexte: 'Dimanche 4 avril 2027', coup: 20, fin: 22,
+    id: 'arena', nom: 'Dakar Arena', affiche: 'Sénégal – Angola', jour: '2027-04-04', jourTexte: 'Dimanche 4 avril 2027', coup: 20, fin: 22,
     pleinAir: false, lat: 14.7338, lon: -17.2125, axe: 40, groupe: g, gradins, ouverture: { trace, d: 0, y: 30 }, recul: 262, plongee: [0.28, 0.24], centre: V(0, 1.5, 0),
     toit(k) { voile.regler(k, 45); dessous.visible = k > 0.6; },
-    nuit() {}, bouger: jeu.bouger,
+    nuit() {},
   };
 }

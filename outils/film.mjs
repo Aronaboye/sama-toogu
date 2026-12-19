@@ -14,19 +14,20 @@ p.on('pageerror', (e) => console.log('ERREUR', e.message));
 await p.goto('http://localhost:4330/?film');
 await p.waitForFunction(() => window.film?.scene.lieu);
 await p.addStyleTag({ content: `
-  #legende { position: fixed; z-index: 2147483647; left: 50%; top: ${vertical ? 128 : 92}px; transform: translateX(-50%); background: #10261c; color: #fff; font-weight: 800; font-size: ${vertical ? 25 : 26}px; letter-spacing: -.02em; line-height: 1.15; padding: 11px 18px; border-radius: 12px; text-align: center; width: max-content; max-width: ${vertical ? 516 : 900}px; white-space: nowrap; border: 0; margin: 0; inset-block-end: auto; inset-inline-end: auto; }
-  #doigt { position: fixed; z-index: 2147483647; left: 0; top: 0; width: 34px; height: 34px; margin: -17px; border-radius: 50%; background: rgb(255 255 255 / .55); border: 2.5px solid #10261c; padding: 0; pointer-events: none; inset: 0 auto auto 0; }
-  #legende, #fin { pointer-events: none; }
-  #fin { position: fixed; inset: 0; z-index: 2147483646; background: #0b8a43; color: #fff; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; opacity: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; }
-  #fin svg { width: 110px; fill: #0b8a43; } #fin rect { fill: #fff; } #fin b { font-size: 58px; font-weight: 800; letter-spacing: -.03em; } #fin span { font-size: 22px; font-weight: 500; line-height: 1.35; }
+  #hero { visibility: hidden; }
+  #legende { position: fixed; z-index: 2147483647; left: 50%; top: ${vertical ? 96 : 84}px; transform: translateX(-50%); background: #fff; color: #171a20; font-weight: 500; font-size: ${vertical ? 25 : 26}px; line-height: 1.2; padding: 12px 20px; border-radius: 4px; text-align: center; width: max-content; white-space: nowrap; border: 0; margin: 0; inset-block-end: auto; inset-inline-end: auto; }
+  #doigt { position: fixed; z-index: 2147483647; width: 30px; height: 30px; margin: -15px; border-radius: 50%; background: rgb(255 255 255 / .6); border: 2px solid #171a20; padding: 0; inset: 0 auto auto 0; }
+  #legende, #fin, #doigt { pointer-events: none; }
+  #fin { position: fixed; inset: 0; z-index: 2147483646; background: #fff; color: #5c5e62; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; opacity: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; font-size: 22px; line-height: 30px; }
+  #fin b { font-size: 40px; line-height: 48px; font-weight: 500; color: #171a20; }
 ` });
 await p.evaluate(() => {
   for (const id of ['fin', 'legende', 'doigt']) { const d = document.createElement('div'); d.id = id; d.popover = 'manual'; document.body.append(d); d.showPopover(); }
-  document.getElementById('fin').innerHTML = `${document.querySelector('.marque svg').outerHTML}<b>Sama Toogu</b><span>Stade Abdoulaye Wade et Dakar Arena en 3D</span><span>Projet indépendant, code ouvert sur GitHub</span>`;
+  document.getElementById('fin').innerHTML = '<b>Arona Boye</b><span>Stade Abdoulaye Wade et Dakar Arena en 3D</span><span>Démo non officielle</span>';
   window.souris = [innerWidth * 0.5, innerHeight * 0.62];
 });
 
-const sortie = `videos/sama-toogu-${format}.mp4`;
+const sortie = `videos/stade-arena-${format}.mp4`;
 const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(IPS), '-c:v', 'mjpeg', '-i', '-', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-shortest',
   '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-movflags', '+faststart', sortie], { stdio: ['pipe', 'inherit', 'inherit'] });
 

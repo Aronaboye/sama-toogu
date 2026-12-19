@@ -1,6 +1,6 @@
-# Sama Toogu
+# Stade Abdoulaye Wade et Dakar Arena en 3D
 
-*« Ma place », en wolof.* Vois ta place avant d'acheter ton billet, au Stade Abdoulaye Wade et à Dakar Arena (Diamniadio, Sénégal).
+Par Arona Boye. Vois ta place avant d'acheter ton billet, dans les deux grandes enceintes de Diamniadio, au Sénégal.
 
 ![La maquette du stade, toit ouvert](docs/images/maquette.jpg)
 
@@ -50,4 +50,4 @@ npm run build
 Tout est modélisé en code avec [Three.js](https://threejs.org), sans fichier 3D.
 
 ## Licence
-[MIT](LICENSE). Police Schibsted Grotesk sous licence OFL.
+[MIT](LICENSE). Police Hanken Grotesk sous licence OFL. Règles d'interface : [DESIGN.md](DESIGN.md).

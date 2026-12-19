@@ -9,7 +9,7 @@ await p.goto(`${base}#stade/103/15/11`); await p.waitForTimeout(4500); await tit
 await p.click('#remplir'); await p.waitForTimeout(3000);
 await p.click('#prendre'); await p.waitForTimeout(800); await p.click('#fermer');
 await p.click('#retour'); await p.waitForTimeout(2500); await titre('Bloc 103');
-await p.click('#retour'); await p.waitForTimeout(2800); await titre('Choisis ton bloc');
+await p.click('#retour'); await p.waitForTimeout(2800); await titre('Sénégal – Mali');
 await p.click('#ombre'); await p.click('[data-lieu=arena]'); await p.waitForTimeout(3500);
 await p.click('#liste'); await p.click('#blocs button:has-text("Bloc 204")'); await p.waitForTimeout(3000); await titre('Bloc 204');
 // Une place peut être prise : on essaie quelques points

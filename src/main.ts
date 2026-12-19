@@ -1,4 +1,4 @@
-import '@fontsource-variable/schibsted-grotesk';
+import '@fontsource-variable/hanken-grotesk';
 import './style.css';
 import * as THREE from 'three';
 import { dessinerBillet, francs } from './billet.ts';
@@ -10,7 +10,7 @@ import { exposition, heureTexte } from './soleil.ts';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const toile = $<HTMLCanvasElement>('toile'), bulle = $('bulle'), curseur = $<HTMLInputElement>('heure'), billet = $<HTMLDialogElement>('billet');
 
-await Promise.all([700, 800].map((g) => document.fonts.load(`${g} 40px 'Schibsted Grotesk Variable'`)));
+await Promise.all([400, 500, 700].map((g) => document.fonts.load(`${g} 40px 'Hanken Grotesk Variable'`)));
 const scene = new Scene(toile), lieux = new Map<string, Lieu>();
 
 const repere = new THREE.Mesh(geoSiege, new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }));
@@ -38,7 +38,7 @@ function ouvrirLieu(id: string) {
     b.abrite = ech.filter((e) => e.minutes === 0).length > ech.length * 0.85;
     b.ombre = b.abrite ? "À l'ombre" : ech.filter((e) => e.minutes > 60).length > ech.length / 2 ? 'Au soleil' : 'Soleil une partie du match';
   }
-  $('affiche').textContent = l.affiche; $('date').textContent = `${l.jourTexte}, ${heureTexte(l.coup)}`;
+  $('lieuNom').textContent = l.nom;
   document.querySelectorAll<HTMLElement>('[data-lieu]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lieu === id)));
   const min = +curseur.min, plage = +curseur.max - min;
   $('plage').style.cssText = `left:${((l.coup - min) / plage) * 100}%;width:${((l.fin - l.coup) / plage) * 100}%`;
@@ -51,18 +51,17 @@ function ouvrirLieu(id: string) {
 // ---------- Textes du socle ----------
 function ecrire() {
   const v = scene.vue, l = scene.lieu, maq = v.type === 'maquette', pl = v.type === 'place';
-  $('titre').textContent = maq ? 'Choisis ton bloc' : v.type === 'bloc' ? `Bloc ${v.bloc.num}` : `Rang ${v.siege.rang}, place ${v.siege.place}`;
-  $('sous').textContent = maq ? `${l.capacite} à Diamniadio` : v.type === 'bloc' ? `${v.bloc.tribune}, ${v.bloc.libres} places libres à ${francs(v.bloc.cat.prix)}` : `Bloc ${v.bloc.num}, ${v.bloc.tribune.toLowerCase()}`;
+  $('titre').textContent = maq ? l.affiche : v.type === 'bloc' ? `Bloc ${v.bloc.num}` : `Rang ${v.siege.rang}, place ${v.siege.place}`;
+  $('sous').textContent = maq ? `${l.jourTexte}, ${heureTexte(l.coup)}` : v.type === 'bloc' ? `${v.bloc.tribune}, ${v.bloc.libres} places libres à ${francs(v.bloc.cat.prix)}` : `Bloc ${v.bloc.num}, ${v.bloc.tribune.toLowerCase()}`;
   $('retour').hidden = maq;
   $('ombre').hidden = !maq || !l.pleinAir; $('liste').hidden = !maq;
   $('remplir').hidden = !pl; $('prendre').hidden = !pl;
   $('remplir').textContent = $('remplir').getAttribute('aria-pressed') === 'true' ? 'Vider les tribunes' : 'Remplir les tribunes';
-  if (v.type === 'place') $('prendre').textContent = `Prendre cette place, ${francs(v.bloc.cat.prix)}`;
+  if (v.type === 'place') $('prendre').textContent = `Réserver, ${francs(v.bloc.cat.prix)}`;
   $('heureTexte').textContent = heureTexte(scene.heure);
-  const e = $('expo');
-  if (v.type === 'place') e.innerHTML = `<b>${expo(v.siege).texte}</b>`;
-  else e.textContent = v.type === 'bloc' ? v.bloc.ombre : 'En jaune : la durée du match';
-  requestAnimationFrame(() => (scene.decalageBas = innerHeight - $('socle').getBoundingClientRect().top));
+  $('expo').textContent = v.type === 'place' ? expo(v.siege).texte : v.type === 'bloc' ? v.bloc.ombre : 'Heure';
+  document.body.dataset.fond = !maq ? 'image' : scene.fondClair ? 'clair' : 'sombre';
+  requestAnimationFrame(() => (scene.decalageBas = innerHeight - $('socle').getBoundingClientRect().top, scene.decalageHaut = $('hero').getBoundingClientRect().bottom));
 }
 
 function lien() {
@@ -97,7 +96,7 @@ function teinterBlocs() {
   const maq = scene.vue.type === 'maquette';
   for (const b of scene.lieu.gradins.blocs) {
     const m = b.dalle.material, cache = maq && filtreOmbre && !b.abrite;
-    m.color.set(cache ? '#ffe9ae' : '#ffffff');
+    m.color.set(cache ? '#eeeeee' : '#ffffff');
     m.opacity = !maq ? 0 : b === survol ? 0.6 : cache ? 0.82 : 0;
     b.dalle.visible = maq;
   }
@@ -194,7 +193,7 @@ function remplirListe() {
     const h = document.createElement('h3'); h.textContent = nom;
     return [h, ...bs.map((b) => {
       const x = document.createElement('button');
-      x.innerHTML = `<i style="background:${b.cat.teinte}"></i><span>Bloc ${b.num}</span><small>${b.libres} places libres${l.pleinAir ? `, ${b.ombre.toLowerCase()}` : ''}</small><em>${francs(b.cat.prix)}</em>`;
+      x.innerHTML = `<span>Bloc ${b.num}</span><small>${b.libres} places libres${l.pleinAir ? `, ${b.ombre.toLowerCase()}` : ''}</small><em>${francs(b.cat.prix)}</em>`;
       x.onclick = () => versBloc(b);
       x.onpointerenter = x.onfocus = () => { survol = b; teinterBlocs(); };
       return x;
@@ -219,17 +218,17 @@ $('prendre').onclick = () => {
   const d = $<HTMLCanvasElement>('dessin');
   dessinerBillet(d, scene.lieu, v.bloc, v.siege, expo(v.siege).texte, lien());
   d.setAttribute('aria-label', `${scene.lieu.affiche}, bloc ${v.bloc.num}, rang ${v.siege.rang}, place ${v.siege.place}. Billet de démonstration, sans valeur.`);
-  $('copier').textContent = 'Copier le lien de ma vue';
+  $('copier').textContent = 'Copier le lien';
   billet.showModal();
 };
 $('fermer').onclick = () => billet.close();
 $('copier').onclick = async () => {
   try { await navigator.clipboard.writeText(lien()); $('copier').textContent = 'Lien copié'; }
-  catch { $('copier').textContent = "Copie refusée : prends l'adresse de la page"; }
+  catch { $('copier').textContent = 'Copie refusée'; }
 };
 $('telecharger').onclick = () => {
   const a = document.createElement('a');
-  a.href = $<HTMLCanvasElement>('dessin').toDataURL('image/png'); a.download = 'sama-toogu-billet-demo.png'; a.click();
+  a.href = $<HTMLCanvasElement>('dessin').toDataURL('image/png'); a.download = 'billet-demo.png'; a.click();
 };
 addEventListener('resize', () => ecrire());
 

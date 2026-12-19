@@ -7,41 +7,36 @@ export const francs = (n: number) => `${String(n).replace(/\B(?=(\d{3})+$)/g, '\
 
 /** Dessine le billet. Le QR code rouvre la vue depuis cette place. */
 export function dessinerBillet(cv: HTMLCanvasElement, l: Lieu, b: Bloc, s: Siege, expo: string, lien: string) {
-  const L = 1600, H = 660, X = 1150, c = cv.getContext('2d')!;
+  const L = 1520, H = 700, M = 80, c = cv.getContext('2d')!;
   cv.width = L; cv.height = H;
-  const police = (g: number, t: number) => { c.font = `${g} ${t}px 'Schibsted Grotesk Variable', Arial, sans-serif`; };
-  const encre = '#10261c', doux = '#5d6f66';
+  const texte = (t: string, x: number, y: number, taille: number, graisse = 400, couleur = '#5c5e62') => {
+    c.font = `${graisse} ${taille}px 'Hanken Grotesk Variable', Arial, sans-serif`;
+    c.fillStyle = couleur;
+    c.fillText(t, x, y);
+  };
+  const encre = '#171a20';
+  c.fillStyle = '#fff'; c.fillRect(0, 0, L, H);
 
-  c.beginPath(); c.roundRect(0, 0, L, H, 36); c.fillStyle = '#fff'; c.fill();
-  c.save(); c.clip();
-  c.fillStyle = b.cat.teinte; c.fillRect(0, 0, 26, H);
-  c.restore();
-  c.save(); c.globalCompositeOperation = 'destination-out';
-  for (const y of [0, H]) { c.beginPath(); c.arc(X, y, 30, 0, 7); c.fill(); }
-  c.restore();
-  c.strokeStyle = '#cfd8d3'; c.lineWidth = 4; c.setLineDash([4, 16]); c.lineCap = 'round';
-  c.beginPath(); c.moveTo(X, 52); c.lineTo(X, H - 48); c.stroke(); c.setLineDash([]);
+  texte(l.nom, M, 128, 32);
+  texte(l.affiche, M - 3, 212, 80, 500, encre);
+  texte(`${l.jourTexte}, ${heureTexte(l.coup)}`, M, 272, 32);
 
-  c.textBaseline = 'alphabetic'; c.fillStyle = doux; police(500, 34); c.fillText(l.nom, 90, 104);
-  c.fillStyle = encre; police(800, 104); c.fillText(l.affiche, 84, 222, 1000);
-  c.fillStyle = encre; police(500, 40); c.fillText(`${l.jourTexte}, ${heureTexte(l.coup)}`, 90, 292);
+  c.fillStyle = '#eeeeee'; c.fillRect(M, 336, L - 2 * M - 400, 2);
 
-  const cases: [string, string][] = [['Bloc', String(b.num)], ['Rang', String(s.rang)], ['Place', String(s.place)]];
+  const cases: [string, string][] = [['Bloc', String(b.num)], ['Rang', String(s.rang)], ['Place', String(s.place)], ['Prix', francs(b.cat.prix)]];
   cases.forEach(([t, v], i) => {
-    const x = 90 + i * 215;
-    c.fillStyle = doux; police(500, 32); c.fillText(t, x, 396);
-    c.fillStyle = encre; police(800, 84); c.fillText(v, x - 3, 476);
+    const x = M + [0, 190, 360, 530][i];
+    texte(t, x, 412, 28);
+    texte(v, x, 468, 46, 500, encre);
   });
-  c.fillStyle = encre; police(600, 34); c.fillText(b.tribune, 90, 566, 480);
-  c.fillStyle = doux; police(500, 34);
-  c.fillText(l.pleinAir ? expo : b.cat.nom, 90, 612);
-  c.textAlign = 'right'; c.fillStyle = encre; police(700, 48); c.fillText(francs(b.cat.prix), X - 60, 474); c.textAlign = 'left';
+  texte(l.pleinAir ? `${b.tribune}. ${expo}` : b.tribune, M, 556, 32, 400, encre);
+  texte('Démo, sans valeur', M, 612, 28);
 
-  const qr = qrcode(0, 'M'); qr.addData(lien); qr.make();
-  const n = qr.getModuleCount(), T = 330, q = T / n, x0 = X + (L - X - T) / 2, y0 = 92;
+  const qr = qrcode(0, 'M');
+  qr.addData(lien); qr.make();
+  const n = qr.getModuleCount(), T = 320, q = T / n, x0 = L - M - T, y0 = 104;
   c.fillStyle = encre;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) c.fillRect(x0 + x * q, y0 + y * q, q + 0.5, q + 0.5);
-  c.textAlign = 'center'; police(600, 32); c.fillText('Scanne pour voir', X + (L - X) / 2, 490); c.fillText('depuis ta place', X + (L - X) / 2, 530);
-  c.fillStyle = '#c0222f'; police(600, 28); c.fillText('Démo, sans valeur', X + (L - X) / 2, 596);
-  c.textAlign = 'left';
+  texte('Scanne pour voir', x0, 478, 28);
+  texte('depuis ta place', x0, 516, 28);
 }

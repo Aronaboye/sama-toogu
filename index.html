@@ -3,38 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sama Toogu : vois ta place avant d'acheter ton billet</title>
-<meta name="description" content="Maquette 3D du Stade Abdoulaye Wade et de Dakar Arena : choisis ton bloc, assieds-toi, regarde autour de toi et vérifie si ta place est à l'ombre. Projet indépendant.">
-<meta name="theme-color" content="#0b8a43">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b8a43'/%3E%3Cpath d='M10 6h12v12H10zM8 19h16v4H8zM14 23h4v4h-4z' fill='%23fff'/%3E%3C/svg%3E">
+<title>Stade Abdoulaye Wade et Dakar Arena en 3D, par Arona Boye</title>
+<meta name="description" content="Choisis ton bloc, assieds-toi, regarde autour de toi et vérifie si ta place est à l'ombre. Démo non officielle.">
+<meta name="author" content="Arona Boye">
+<link rel="icon" href="data:,">
 </head>
-<body>
+<body data-fond="clair">
 <canvas id="toile" aria-label="Vue 3D du lieu. La liste des blocs permet de choisir sans la 3D."></canvas>
 
 <header>
-  <div class="marque">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M10 6h12v12H10zM8 19h16v4H8zM14 23h4v4h-4z"/></svg>
-    <h1>Sama Toogu</h1>
-  </div>
+  <h1>Arona Boye</h1>
   <div class="lieux" role="group" aria-label="Lieu">
-    <button data-lieu="stade" aria-pressed="true">Stade <span>Abdoulaye Wade</span></button>
-    <button data-lieu="arena" aria-pressed="false">Dakar Arena</button>
+    <button data-lieu="stade" aria-pressed="true">Stade</button>
+    <button data-lieu="arena" aria-pressed="false">Arena</button>
   </div>
-  <p class="match"><b id="affiche"></b><span id="date"></span></p>
+  <p class="mention">Démo non officielle, matchs et prix fictifs</p>
 </header>
+
+<div id="hero">
+  <h2 id="lieuNom"></h2>
+  <p>Choisis ton bloc</p>
+</div>
 
 <div id="bulle" role="status" hidden></div>
 
 <section id="socle" aria-label="Choix de la place">
   <div class="titre">
-    <button id="retour" hidden>Retour</button>
-    <h2 id="titre"></h2>
-    <p id="sous"></p>
+    <button id="retour" class="lien" hidden>Retour</button>
+    <div>
+      <p id="titre"></p>
+      <p id="sous"></p>
+    </div>
   </div>
   <div class="heure" id="blocHeure">
-    <label for="heure">Heure <output id="heureTexte"></output></label>
-    <div class="rail"><i id="plage"></i><input id="heure" type="range" min="15" max="21" step="0.0833333" value="17"></div>
-    <p id="expo"></p>
+    <label for="heure"><span id="expo"></span> <output id="heureTexte"></output></label>
+    <div class="rail"><i id="plage"></i><input id="heure" type="range" min="15" max="21" step="0.0833333" value="17" aria-label="Heure"></div>
   </div>
   <div class="actions">
     <button id="ombre" aria-pressed="false">Blocs à l'ombre</button>
@@ -42,23 +45,23 @@
     <button id="remplir" aria-pressed="false" hidden>Remplir les tribunes</button>
     <button id="prendre" class="fort" hidden></button>
   </div>
+  <p class="mention">Démo non officielle, matchs et prix fictifs</p>
 </section>
 
 <aside id="panneau" aria-label="Liste des blocs" hidden>
-  <div class="tete"><h2>Blocs</h2><button id="fermerListe">Fermer</button></div>
+  <div class="tete"><h2>Blocs</h2><button id="fermerListe" class="lien">Fermer</button></div>
   <div id="blocs"></div>
 </aside>
 
 <dialog id="billet" aria-label="Ton billet de démonstration">
   <canvas id="dessin" role="img"></canvas>
   <div class="actions">
-    <button id="copier">Copier le lien de ma vue</button>
-    <button id="telecharger">Télécharger le billet</button>
-    <button id="fermer" class="fort">Revenir à ma place</button>
+    <button id="telecharger" class="fort">Télécharger le billet</button>
+    <button id="copier">Copier le lien</button>
+    <button id="fermer" class="lien">Fermer</button>
   </div>
 </dialog>
 
-<p id="mention">Projet indépendant, non officiel. Matchs, prix et places fictifs.</p>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
